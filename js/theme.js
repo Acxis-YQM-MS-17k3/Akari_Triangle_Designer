@@ -52,7 +52,7 @@ const FLASH_RED = "#FF8A80";      // Soft red for conflict flashing
 const FLASH_GOOD = "#C8E6C9";     // Light green for completion celebration
 const FLASH_GOLD = "#FFE082";     // Gold for completion celebration
 
-const APP_VERSION = "1.1.1_TRI_WEB";  // Triangular-grid Web Edition revision 1.1.1, based on the v1.1.0_TRI_EXE desktop layer
+const APP_VERSION = "1.1.2_TRI_WEB";  // Triangular-grid Web Edition revision 1.1.2, based on the v1.1.0_TRI_EXE desktop layer
 
 // The settings live under their own key: the two web programmes of the series
 // may sit on the same origin (that is exactly how they share accounts), and

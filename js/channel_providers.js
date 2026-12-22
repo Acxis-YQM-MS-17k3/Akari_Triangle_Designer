@@ -18,17 +18,14 @@
  * pretending to sign in.
  */
 window.AKARI_PROVIDERS = {
-    /* Google -- READY ONLY WITH A 「WEB APPLICATION」 CLIENT.
-     * The desktop edition uses a 「Desktop app」 client, and Google refuses to
-     * send a browser back to a page for that type (it only allows
-     * http://127.0.0.1). Create one more client of type 「Web application」:
-     *   https://console.cloud.google.com/apis/credentials
-     *   -> Create credentials -> OAuth client ID -> Web application
-     *   -> Authorised JavaScript origins:  https://<your site>
-     *   -> Authorised redirect URIs:       https://<your site>/<page>
-     * then paste its Client ID below (no secret is needed here).
+    /* Google -- READY. A 「Web application」 OAuth client of the project
+     * akari-designer, separate from the desktop edition's one:
+     *   Authorised JavaScript origin  https://acxis-yqm-ms-17k3.github.io
+     *   Authorised redirect URIs      the two page addresses listed above
+     * No secret is stored here: the browser proves itself with the PKCE
+     * verifier instead, which is what Google's client-side flow expects.
      */
-    google: { client_id: "" },
+    google: { client_id: "1068127723909-k1hfoqsljllsus8oi5mo2ghps9k4hta2.apps.googleusercontent.com" },
 
     /* Discord -- READY. This is the same application as the desktop edition.
      * One step is still needed on Discord's side (OAuth2 -> Redirects):
