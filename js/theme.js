@@ -52,7 +52,7 @@ const FLASH_RED = "#FF8A80";      // Soft red for conflict flashing
 const FLASH_GOOD = "#C8E6C9";     // Light green for completion celebration
 const FLASH_GOLD = "#FFE082";     // Gold for completion celebration
 
-const APP_VERSION = "1.1.2_TRI_WEB";  // Triangular-grid Web Edition revision 1.1.2, based on the v1.1.0_TRI_EXE desktop layer
+const APP_VERSION = "2.0.0_WEB";  // Triangular-grid Web Edition revision 1.1.2, based on the v1.1.0_TRI_EXE desktop layer
 
 // The settings live under their own key: the two web programmes of the series
 // may sit on the same origin (that is exactly how they share accounts), and
@@ -89,6 +89,16 @@ const S = {                       // Global settings (Shared by all canvases and
     // 0 = pick a zoom automatically on the first load (mobile rule), otherwise
     // the percentage the user last chose
     zoom: 0,
+    shortcut_enabled: true,
+    shortcut_keys: {},
+    light_animation: true,
+    guide_enabled: true,
+    guide_position: null,
+    toolbar_folds: {},
+    online_mode: false,
+    online_api_base: "http://127.0.0.1:8765",
+    online_session: "",
+    online_user: null,
     // The address of this web version, used to make share links complete:
     // 「<address>/#tri/<columns>/<rows>/<body>」. Empty (The default) means
     // 「use the address of the page itself」, so a copied link still opens this
@@ -109,7 +119,8 @@ function load_settings() {
     if (d.theme in THEMES) S.theme = d.theme;
     for (const k of ["hide_lit_marks", "hide_inactive_clues", "red_unsatisfied",
                      "clue_countdown", "judge_include_hidden", "anchor_inclusive",
-                     "lock_marks_under_wall", "save_in_place", "filename_with_time"])
+                     "lock_marks_under_wall", "save_in_place", "filename_with_time",
+                     "shortcut_enabled", "light_animation", "guide_enabled", "online_mode"])
         if (typeof d[k] === "boolean") S[k] = d[k];
     if (typeof d.ext_library_dir === "string") S.ext_library_dir = d.ext_library_dir;
     if (typeof d.ext_graph_dir === "string") S.ext_graph_dir = d.ext_graph_dir;
@@ -118,6 +129,12 @@ function load_settings() {
     if (["full", "name", "none"].includes(d.filename_attribution))
         S.filename_attribution = d.filename_attribution;
     if (typeof d.zoom === "number" && d.zoom >= 0 && d.zoom <= 400) S.zoom = d.zoom;
+    if (d.shortcut_keys && typeof d.shortcut_keys === "object") S.shortcut_keys = { ...d.shortcut_keys };
+    if (d.toolbar_folds && typeof d.toolbar_folds === "object") S.toolbar_folds = { ...d.toolbar_folds };
+    if (d.guide_position && typeof d.guide_position === "object") S.guide_position = d.guide_position;
+    if (typeof d.online_api_base === "string") S.online_api_base = d.online_api_base;
+    if (typeof d.online_session === "string") S.online_session = d.online_session;
+    if (d.online_user && typeof d.online_user === "object") S.online_user = d.online_user;
     for (const [theme, colors] of Object.entries(d.colors || {}))
         if (theme in THEMES)
             for (const [k, v] of Object.entries(colors))

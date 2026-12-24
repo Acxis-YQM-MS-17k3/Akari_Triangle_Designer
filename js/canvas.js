@@ -388,9 +388,26 @@ class BoardView {
                 if (this._flashMap.has(key)) color = this._flashMap.get(key);
                 this._tracePath(this._cellPoly(r, c));
                 ctx.fillStyle = color;
+                const alpha = (t === WHITE && this._lightAlpha) ? this._lightAlpha(key) : 1;
+                if (alpha < 1) {
+                    ctx.fillStyle = C("unlit"); ctx.fill();
+                    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+                }
                 ctx.fill();
+                if (alpha < 1) ctx.restore();
                 ctx.strokeStyle = C("grid");
                 ctx.stroke();
+                if (t === WALL) {
+                    // A restrained inset bevel keeps the triangular masonry
+                    // tactile without hiding the clue or the thick outline.
+                    ctx.save();
+                    ctx.lineWidth = Math.max(1, cs / 28);
+                    ctx.strokeStyle = "rgba(255,255,255,.20)";
+                    this._tracePath(this._cellPoly(r, c, 1)); ctx.stroke();
+                    ctx.strokeStyle = "rgba(0,0,0,.28)";
+                    this._tracePath(this._cellPoly(r, c)); ctx.stroke();
+                    ctx.restore();
+                }
             }
         }
         // ---- Clues (at the centroid of each triangle) ----

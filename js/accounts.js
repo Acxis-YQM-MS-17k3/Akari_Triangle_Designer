@@ -841,15 +841,26 @@
             throw new AccountError(`The 「${channelLabel(channel)}」 channel has no ` +
                                    "sign-in address to open.");
         const redirect_uri = _currentPageUrl();
-        const verifier = b64url(_randomBytes(64));
-        const challenge = b64url(sha256(textBytes(verifier)));
         const state = b64url(_randomBytes(16));
-        const pending = { channel: channel, verifier: verifier, state: state,
+        // Google Web-application clients require a client_secret at the code
+        // exchange even when PKCE is present. A static site must never embed
+        // that secret, so this local-profile sign-in uses OpenID Connect's
+        // ID-token flow instead. The online server verifies the token again
+        // before issuing a server session.
+        const idTokenFlow = channel === "google";
+        const verifier = idTokenFlow ? "" : b64url(_randomBytes(64));
+        const challenge = idTokenFlow ? "" : b64url(sha256(textBytes(verifier)));
+        const nonce = idTokenFlow ? b64url(_randomBytes(16)) : "";
+        const pending = { channel: channel, verifier: verifier, state: state, nonce: nonce,
+                          flow: idTokenFlow ? "id_token" : "code",
                           redirect_uri: redirect_uri, created: Date.now() };
         try { _session().setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) { /* ignore */ }
-        let params;
-        if (typeof URLSearchParams !== "undefined") {
-            params = new URLSearchParams({
+        const fields = idTokenFlow ? {
+                response_type: "id_token", response_mode: "fragment",
+                client_id: providerConfig()[channel].client_id,
+                redirect_uri: redirect_uri, scope: info.scope || "",
+                state: state, nonce: nonce,
+            } : {
                 response_type: "code",
                 client_id: providerConfig()[channel].client_id,
                 redirect_uri: redirect_uri,
@@ -857,16 +868,8 @@
                 state: state,
                 code_challenge: challenge,
                 code_challenge_method: "S256",
-            }).toString();
-        } else {
-            params = "response_type=code&client_id=" +
-                encodeURIComponent(providerConfig()[channel].client_id) +
-                "&redirect_uri=" + encodeURIComponent(redirect_uri) +
-                "&scope=" + encodeURIComponent(info.scope || "") +
-                "&state=" + encodeURIComponent(state) +
-                "&code_challenge=" + encodeURIComponent(challenge) +
-                "&code_challenge_method=S256";
-        }
+            };
+        const params = new URLSearchParams(fields).toString();
         const authUrl = info.auth + "?" + params;
         // Send the page to the provider. (Nothing after this line runs in the page.)
         try {
@@ -901,9 +904,41 @@
         if (!pending)
             throw new AccountError("There is no sign-in waiting in this page. " +
                                    "Press the channel button again.");
-        if (String(query.get("state") || "") !== String(pending.state))
+        if (pending.flow !== "id_token" && String(query.get("state") || "") !== String(pending.state))
             throw new AccountError("The answer of the channel did not match this " +
                                    "sign-in; the request was refused.");
+        if (pending.flow === "id_token") {
+            // Google returns ID tokens in the URL fragment, which never travels
+            // to the static host. Validate the locally visible claims here and
+            // verify the signature/tokeninfo again on the online server when a
+            // real server-side identity is requested.
+            const fragment = new URLSearchParams(String(loc && loc.hash || "").replace(/^#/, ""));
+            if (String(fragment.get("state") || "") !== String(pending.state))
+                throw new AccountError("The answer of Google did not match this sign-in.");
+            const idToken = String(fragment.get("id_token") || "");
+            if (!idToken)
+                throw new AccountError("Google returned no ID token:\n" +
+                    String(fragment.get("error_description") || fragment.get("error") || ""));
+            let prof;
+            try {
+                const parts = idToken.split(".");
+                prof = JSON.parse(utf8Decode(b64urlDecode(parts[1])));
+            } catch (e) {
+                throw new AccountError("Google's ID token could not be read.");
+            }
+            const cfg = providerConfig()[pending.channel];
+            const issuerOK = prof.iss === "accounts.google.com" || prof.iss === "https://accounts.google.com";
+            if (!issuerOK || prof.aud !== cfg.client_id || prof.nonce !== pending.nonce
+                || !(Number(prof.exp) * 1000 > Date.now()))
+                throw new AccountError("Google's ID token failed the audience, nonce or expiry check.");
+            forgetPendingLogin();
+            window.AkariExternalTokens = window.AkariExternalTokens || {};
+            window.AkariExternalTokens.google = { id_token: idToken };
+            try { history.replaceState(null, "", loc.pathname + loc.search); } catch (e) { /* optional */ }
+            return linkExternal(d, pending.channel, String(prof.sub || ""),
+                                String(prof.name || prof.email || "Google user"),
+                                String(prof.picture || ""));
+        }
         const code = String(query.get("code") || "");
         if (!code)
             throw new AccountError("The channel returned no authorization code:\n" +
@@ -950,6 +985,11 @@
         const access = token && token.access_token;
         if (!access)
             throw new AccountError("The channel did not return an access token.");
+        window.AkariExternalTokens = window.AkariExternalTokens || {};
+        window.AkariExternalTokens[pending.channel] = {
+            access_token: access,
+            id_token: String(token.id_token || ""),
+        };
         const uresp = await fetch(info.userinfo, {
             headers: { Authorization: "Bearer " + access } });
         const prof = await uresp.json();

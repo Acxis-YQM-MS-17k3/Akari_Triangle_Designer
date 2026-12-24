@@ -135,12 +135,7 @@ class AkariDesignerApp {
         // Put the first status text in place BEFORE the automatic zoom is
         // measured: the status bar is part of the layout, and on a phone its
         // wrapped text takes real space that the 10 × 10 board must not use.
-        this.status("Ready." +
-                    "\nClick any cell on the board to record it as 「Reference Cell」, " +
-                    "you can operate in「Add/Del Rows/Cols ▾」 based on it." +
-                    "\n「Design Approach」 can be switched whenever you like." +
-                    "\nEvery cell is a triangle; a lamp lights along 3 straight lines and a " +
-                    "clue counts at most 3 lights.");
+        this.status("Ready. Click a Reference Cell, then edit with tools or keyboard shortcuts. Triangular clues run from 0 to 3.");
         this._auto_zoom_first_load();
         this.applyThemeAll();
 
@@ -2296,7 +2291,9 @@ Object.assign(AkariDesignerApp.prototype, {
             try { pending = A.pendingLogin ? A.pendingLogin() : null; } catch (e) { pending = null; }
             const hasCode = (typeof URLSearchParams !== "undefined")
                 ? !!new URLSearchParams(location.search || "").get("code") : false;
-            if (pending && hasCode && typeof A.completeExternalLogin === "function") {
+            const hasIDToken = pending && pending.flow === "id_token" &&
+                new URLSearchParams(String(location.hash || "").replace(/^#/, "")).has("id_token");
+            if (pending && (hasCode || hasIDToken) && typeof A.completeExternalLogin === "function") {
                 try {
                     await A.completeExternalLogin(this.vault);
                     this.vault = await A.loadVault();
@@ -2304,7 +2301,7 @@ Object.assign(AkariDesignerApp.prototype, {
                 } catch (e) {
                     this.status("Sign in: " + String((e && e.message) || e));
                 }
-            } else if (pending && !hasCode && A.forgetPendingLogin) {
+            } else if (pending && !hasCode && !hasIDToken && A.forgetPendingLogin) {
                 A.forgetPendingLogin();
             }
             if (hasCode || pending) {
